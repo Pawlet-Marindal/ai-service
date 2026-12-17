@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import logging
+import os
+import tempfile
 from contextlib import asynccontextmanager
 from datetime import date, datetime
 from typing import Any
@@ -51,12 +53,22 @@ Aturan:
 
 
 def build_db_ssl() -> dict | None:
-    """Bangun dict ssl untuk pymysql.connect saat DB_SSL diaktifkan"""
+    """Bangun dict ssl untuk pymysql.connect saat DB_SSL diaktifkan.
+    DB_SSL_CA boleh berupa path file atau string PEM langsung.
+    """
     if not config.DB_SSL:
         return None
     ssl: dict = {}
     if config.DB_SSL_CA:
-        ssl["ca"] = config.DB_SSL_CA
+        ca = config.DB_SSL_CA.strip()
+        if ca.startswith("-----BEGIN"):
+            # String PEM langsung: pymysql butuh path file, simpan ke temp
+            fd, path = tempfile.mkstemp(suffix=".pem")
+            with os.fdopen(fd, "w") as f:
+                f.write(ca)
+            ssl["ca"] = path
+        else:
+            ssl["ca"] = ca
     if not config.DB_SSL_VERIFY_IDENTITY:
         ssl["check_hostname"] = False
         ssl["verify_mode"] = None
